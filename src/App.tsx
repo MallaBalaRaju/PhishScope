@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ParticleBackground } from './components/ParticleBackground';
 import { Navbar } from './components/Navbar';
 import { DashboardView } from './components/DashboardView';
 import { IngestionView } from './components/IngestionView';
@@ -147,7 +148,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div className="min-h-screen text-[#111827] flex flex-col font-sans selection:bg-gray-200 selection:text-gray-900" style={{ background: '#FFFFFF' }}>
+      <ParticleBackground />
       <Navbar
         currentTab={currentTab}
         onSelectTab={(tab) => {
@@ -162,7 +164,7 @@ export default function App() {
         onNewAnalysis={() => setCurrentTab('ingestion')}
       />
 
-      <main className="flex-1 pb-16">
+      <main className="flex-1 pt-[60px]">
         {currentTab === 'dashboard' && (
           <DashboardView
             metrics={metrics}
@@ -195,22 +197,22 @@ export default function App() {
             />
           ) : (
             <div className="max-w-xl mx-auto py-16 px-6 text-center space-y-4">
-              <h2 className="text-lg font-bold text-slate-100">
+              <h2 className="text-lg font-bold text-[#111827]">
                 No Email Selected for Investigation
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#6B7280]">
                 Choose an email from your dashboard history or ingest a new RFC email file to open the forensic workspace.
               </p>
               <div className="flex justify-center gap-3 pt-2">
                 <button
                   onClick={() => setCurrentTab('dashboard')}
-                  className="px-4 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 transition-colors"
+                  className="px-4 py-2 text-xs font-medium text-[#111827] bg-white hover:bg-[#F8F9FA] rounded-full border border-[#E5E7EB] transition-colors"
                 >
                   Go to Dashboard
                 </button>
                 <button
                   onClick={() => setCurrentTab('ingestion')}
-                  className="px-4 py-2 text-xs font-medium text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded transition-colors"
+                  className="px-4 py-2 text-xs font-medium text-white bg-[#111827] hover:bg-[#1F2937] rounded-full transition-colors"
                 >
                   Ingest Email
                 </button>

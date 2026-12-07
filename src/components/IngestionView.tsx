@@ -1,289 +1,272 @@
 import React, { useState, useRef } from 'react';
-import { 
-  UploadCloud, 
-  FileText, 
-  Shield, 
-  AlertCircle, 
-  CheckCircle2, 
-  Loader2,
-  FileCode
+import {
+  UploadCloud, FileText, FlaskConical, Lock,
+  AlertCircle, Loader2, ArrowRight, Zap, CheckCircle2
 } from 'lucide-react';
-import { SyntheticFixture } from '../../server/fixtures/syntheticEmails';
 
 interface IngestionViewProps {
   onAnalyzeRaw: (content: string, filename?: string, isFile?: boolean) => Promise<void>;
   onLoadFixture: (fixtureId: string) => Promise<void>;
-  fixtures: Array<{
-    id: string;
-    name: string;
-    category: string;
-    description: string;
-    expectedLabel: string;
-  }>;
+  fixtures: Array<{ id: string; name: string; category: string; description: string; expectedLabel: string }>;
   isLoading: boolean;
 }
 
+const labelMap: Record<string, { color: string; bg: string; border: string; label: string }> = {
+  likely_phishing:        { color: '#DC2626', bg: '#FEF2F2', border: '#FECACA', label: 'PHISHING'   },
+  potentially_suspicious: { color: '#D97706', bg: '#FFFBEB', border: '#FDE68A', label: 'SUSPICIOUS' },
+  likely_legitimate:      { color: '#059669', bg: '#ECFDF5', border: '#A7F3D0', label: 'LEGIT'      },
+};
+
 export const IngestionView: React.FC<IngestionViewProps> = ({
-  onAnalyzeRaw,
-  onLoadFixture,
-  fixtures,
-  isLoading
+  onAnalyzeRaw, onLoadFixture, fixtures, isLoading
 }) => {
-  const [activeMode, setActiveMode] = useState<'upload' | 'paste' | 'fixtures'>('upload');
-  const [pastedText, setPastedText] = useState('');
-  const [dragOver, setDragOver] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<'upload' | 'paste' | 'fixtures'>('upload');
+  const [text, setText] = useState('');
+  const [drag, setDrag] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
-    setUploadError(null);
-    if (!file.name.endsWith('.eml') && !file.name.endsWith('.txt') && !file.name.endsWith('.msg')) {
-      setUploadError('Unsupported file type. Please upload a standard RFC 5322 .eml or raw text message.');
+    setErr(null);
+    if (!['eml','txt','msg'].some(ext => file.name.endsWith(`.${ext}`))) {
+      setErr('Unsupported type. Upload an RFC 5322 .eml or raw text file.');
       return;
     }
-
-    if (file.size > 15 * 1024 * 1024) {
-      setUploadError('File size exceeds the 15MB request safety threshold.');
-      return;
-    }
-
+    if (file.size > 15 * 1024 * 1024) { setErr('File exceeds 15 MB limit.'); return; }
     const reader = new FileReader();
-    reader.onload = async (e) => {
-      const content = e.target?.result as string;
-      if (content) {
-        await onAnalyzeRaw(content, file.name, true);
-      }
-    };
-    reader.onerror = () => {
-      setUploadError('Error reading file from disk.');
-    };
+    reader.onload = async (e) => { const c = e.target?.result as string; if (c) await onAnalyzeRaw(c, file.name, true); };
+    reader.onerror = () => setErr('Error reading file.');
     reader.readAsText(file);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handlePasteSubmit = async () => {
-    if (!pastedText.trim()) return;
-    await onAnalyzeRaw(pastedText.trim(), 'pasted_message.eml', false);
-  };
+  const modes = [
+    { id: 'upload'   as const, label: 'Upload .eml',   icon: UploadCloud },
+    { id: 'paste'    as const, label: 'Paste Email',   icon: FileText },
+    { id: 'fixtures' as const, label: 'Test Fixtures', icon: FlaskConical },
+  ];
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-6 space-y-6">
+    <div className="max-w-2xl mx-auto px-6 py-12 space-y-8 relative z-10">
+
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-100">
-          Email Threat Ingestion
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Ingest raw MIME email files, pasted RFC headers, or load forensic benchmark fixtures.
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-4" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>
+          <Zap className="w-3.5 h-3.5 text-[#111827]" />
+          <span className="text-[11px] font-bold tracking-widest uppercase text-[#111827]">Email Ingestion</span>
+        </div>
+        <h1 className="text-4xl font-black text-[#111827] tracking-tight">Analyze an Email</h1>
+        <p className="text-sm mt-2 leading-relaxed text-[#6B7280]">
+          Upload raw MIME, paste headers, or run a forensic benchmark.
         </p>
       </div>
 
-      {/* Privacy Notice Card */}
-      <div className="p-4 bg-slate-900/80 border border-cyan-900/40 rounded flex items-start gap-3">
-        <Shield className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-        <div className="text-xs text-slate-300 space-y-1">
-          <div className="font-semibold text-slate-200">
-            Privacy &amp; In-Memory Data Retention Boundary
+      {/* Privacy banner */}
+      <div className="relative p-5 rounded-2xl overflow-hidden" style={{ background: '#F8F9FA', border: '1px solid #E5E7EB' }}>
+        <div className="flex gap-3">
+          <div className="p-2 rounded-xl shrink-0" style={{ background: '#FFFFFF', border: '1px solid #E5E7EB' }}>
+            <Lock className="w-4 h-4 text-[#111827]" />
           </div>
-          <p className="text-slate-400 leading-relaxed">
-            All uploaded <code className="font-mono text-cyan-300">.eml</code> files and pasted messages are processed exclusively in-memory in temporary request-scoped memory. Raw email content, passwords, tokens, and attachments are <strong className="text-slate-200">never permanently stored on disk</strong> and never used for model training. Session data will clear when you close your browser or click "Wipe Session".
-          </p>
+          <div>
+            <div className="text-sm font-bold text-[#111827] mb-1">Zero Disk Retention</div>
+            <p className="text-xs leading-relaxed text-[#6B7280]">
+              All data processed in-memory only. Never written to disk, never used for training. Wiped on session close.
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Ingestion Mode Segmented Tabs */}
-      <div className="flex border-b border-slate-800">
-        <button
-          onClick={() => setActiveMode('upload')}
-          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors flex items-center gap-2 ${
-            activeMode === 'upload'
-              ? 'border-cyan-400 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <UploadCloud className="w-4 h-4" />
-          <span>Upload .eml File</span>
-        </button>
-
-        <button
-          onClick={() => setActiveMode('paste')}
-          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors flex items-center gap-2 ${
-            activeMode === 'paste'
-              ? 'border-cyan-400 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <FileText className="w-4 h-4" />
-          <span>Paste Raw / Partial Email</span>
-        </button>
-
-        <button
-          onClick={() => setActiveMode('fixtures')}
-          className={`px-4 py-2.5 text-xs font-medium border-b-2 transition-colors flex items-center gap-2 ${
-            activeMode === 'fixtures'
-              ? 'border-cyan-400 text-cyan-400'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <FileCode className="w-4 h-4" />
-          <span>Synthetic Test Fixtures</span>
-        </button>
+      {/* Mode selector */}
+      <div className="relative p-1.5 rounded-2xl" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>
+        {/* Sliding indicator */}
+        <div
+          className="absolute top-1.5 h-[calc(100%-12px)] rounded-xl transition-all duration-300"
+          style={{
+            width: `calc(${100/3}% - 4px)`,
+            left: `calc(${modes.findIndex(m => m.id === mode) * (100/3)}% + 2px)`,
+            background: '#FFFFFF',
+            border: '1px solid #E5E7EB',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+          }}
+        />
+        <div className="relative grid grid-cols-3 gap-1">
+          {modes.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setMode(id)}
+              className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all"
+              style={{ color: mode === id ? '#111827' : '#6B7280' }}
+            >
+              <Icon className="w-3.5 h-3.5" /> {label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Mode 1: File Upload */}
-      {activeMode === 'upload' && (
+      {/* ── Upload mode ─────────────────────────────────────────── */}
+      {mode === 'upload' && (
         <div className="space-y-4">
           <div
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
-              dragOver
-                ? 'border-cyan-400 bg-cyan-950/20'
-                : 'border-slate-800 hover:border-slate-700 bg-slate-900/40'
-            }`}
+            onDragOver={e => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={e => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]); }}
+            onClick={() => !isLoading && fileRef.current?.click()}
+            className="relative rounded-3xl overflow-hidden cursor-pointer transition-all duration-200"
+            style={{
+              border: `1px dashed ${drag ? '#111827' : '#D1D5DB'}`,
+              background: drag ? '#F3F4F6' : '#F9FAFB',
+            }}
           >
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
-              accept=".eml,.txt,.msg"
-              className="hidden"
-            />
-            {isLoading ? (
-              <div className="flex flex-col items-center justify-center space-y-3">
-                <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
-                <div className="text-sm font-medium text-slate-200">
-                  Executing Forensic Analysis Pipeline...
-                </div>
-                <div className="text-xs text-slate-400 font-mono">
-                  Parsing MIME hops · Verifying SPF/DKIM · Resolving DNS
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="w-12 h-12 mx-auto rounded-full bg-slate-800 flex items-center justify-center text-slate-400">
-                  <UploadCloud className="w-6 h-6 text-cyan-400" />
-                </div>
-                <div>
-                  <div className="text-sm font-semibold text-slate-200">
-                    Drop your raw .eml email file here, or click to browse
+            <input ref={fileRef} type="file" accept=".eml,.txt,.msg" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
+
+            <div className="py-20 flex flex-col items-center gap-6">
+              {isLoading ? (
+                <>
+                  <div className="relative">
+                    <div className="relative w-20 h-20 rounded-full flex items-center justify-center" style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}>
+                      <Loader2 className="w-8 h-8 text-[#111827] animate-spin" />
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-400 mt-1">
-                    Supports complete RFC 5322 MIME messages up to 15MB.
+                  <div className="text-center">
+                    <div className="text-base font-bold text-[#111827] mb-1">Analyzing...</div>
+                    <div className="text-xs font-mono text-[#6B7280]">Parsing MIME · SPF/DKIM · DNS · ML inference</div>
                   </div>
-                </div>
-              </div>
-            )}
+                </>
+              ) : (
+                <>
+                  <div
+                    className="relative w-20 h-20 rounded-2xl flex items-center justify-center"
+                    style={{
+                      background: '#FFFFFF',
+                      border: '1px solid #E5E7EB',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                    }}
+                  >
+                    <UploadCloud className="w-9 h-9 relative z-10 text-[#111827] transition-colors" />
+                  </div>
+                  <div className="text-center">
+                    <div className="text-base font-bold text-[#111827] mb-2">
+                      Drop <span className="font-mono px-1.5 py-0.5 rounded bg-[#F3F4F6] border border-[#E5E7EB]">.eml</span> file here
+                    </div>
+                    <div className="text-xs mb-4 text-[#6B7280]">or click to browse — up to 15 MB</div>
+                    <div className="flex justify-center gap-6 text-[10px] font-mono text-[#6B7280]">
+                      {['.eml', '.txt', '.msg'].map(ext => (
+                        <span key={ext} className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3 h-3" /> {ext}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
-          {uploadError && (
-            <div className="p-3 bg-rose-950/40 border border-rose-900/60 rounded text-xs text-rose-300 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{uploadError}</span>
+          {err && (
+            <div className="flex items-center gap-2.5 p-4 rounded-xl text-sm" style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626' }}>
+              <AlertCircle className="w-4 h-4 shrink-0" /> {err}
             </div>
           )}
         </div>
       )}
 
-      {/* Mode 2: Paste Raw / Headers / Body */}
-      {activeMode === 'paste' && (
+      {/* ── Paste mode ──────────────────────────────────────────── */}
+      {mode === 'paste' && (
         <div className="space-y-4">
-          <div className="p-3 bg-slate-900 border border-slate-800 rounded text-xs text-slate-400 space-y-1">
-            <div className="font-semibold text-slate-300">
-              Guidance for Pasted Inputs:
-            </div>
-            <ul className="list-disc list-inside space-y-0.5 text-slate-400">
-              <li>
-                <strong className="text-slate-300">Complete Raw Message:</strong> Includes full headers (Received, From, Subject, Authentication-Results) + body. Yields complete forensic hop analysis.
-              </li>
-              <li>
-                <strong className="text-slate-300">Headers Only:</strong> Evaluates SMTP routing, SPF/DKIM declarations, and sender alignment.
-              </li>
-              <li>
-                <strong className="text-slate-300">Body Only:</strong> Evaluates URLs, anchor mismatches, and social engineering cues. Received hops and SPF/DKIM will be flagged as <span className="text-amber-400">Missing Evidence</span>.
-              </li>
-            </ul>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { title: 'Full Message',   desc: 'Headers + body'        },
+              { title: 'Headers Only',   desc: 'SMTP routing analysis' },
+              { title: 'Body Only',      desc: 'URL & content scan'    },
+            ].map(tip => (
+              <div key={tip.title} className="p-3 rounded-xl" style={{ background: '#FFFFFF', border: '1px solid #E5E7EB' }}>
+                <div className="text-[11px] font-bold mb-0.5 text-[#111827]">{tip.title}</div>
+                <div className="text-[10px] text-[#6B7280]">{tip.desc}</div>
+              </div>
+            ))}
           </div>
 
-          <textarea
-            value={pastedText}
-            onChange={(e) => setPastedText(e.target.value)}
-            placeholder="Paste raw email contents or RFC 5322 headers here (e.g., Received: from ...)..."
-            rows={14}
-            className="w-full p-4 bg-slate-900 border border-slate-800 rounded text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500 leading-relaxed"
-          />
+          <div className="relative">
+            <textarea
+              value={text}
+              onChange={e => setText(e.target.value)}
+              placeholder="Paste raw email, RFC 5322 headers, or body text…"
+              rows={16}
+              className="w-full p-5 rounded-2xl text-xs font-mono leading-relaxed resize-none focus:outline-none transition-all placeholder:text-[#9CA3AF]"
+              style={{
+                background: '#FFFFFF',
+                border: '1px solid #D1D5DB',
+                color: '#111827',
+                caretColor: '#111827',
+              }}
+              onFocus={e => { (e.target as HTMLElement).style.borderColor = '#111827'; (e.target as HTMLElement).style.boxShadow = '0 0 0 3px rgba(17,24,39,0.06)'; }}
+              onBlur={e => { (e.target as HTMLElement).style.borderColor = '#D1D5DB'; (e.target as HTMLElement).style.boxShadow = ''; }}
+            />
+            <div className="absolute bottom-4 left-5 text-[9px] font-mono text-[#9CA3AF]">
+              {text.length.toLocaleString()} chars
+            </div>
+          </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-slate-400">
-              Characters: {pastedText.length.toLocaleString()}
-            </span>
+          <div className="flex justify-end">
             <button
-              onClick={handlePasteSubmit}
-              disabled={isLoading || !pastedText.trim()}
-              className="px-5 py-2 text-xs font-medium text-slate-950 bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 disabled:cursor-not-allowed rounded transition-colors flex items-center gap-2"
+              onClick={() => text.trim() && onAnalyzeRaw(text.trim(), 'pasted.eml', false)}
+              disabled={isLoading || !text.trim()}
+              className="flex items-center gap-2.5 px-8 py-3 rounded-full text-sm font-semibold transition-all"
+              style={{
+                background: '#111827',
+                color: '#FFFFFF',
+                opacity: (isLoading || !text.trim()) ? 0.4 : 1,
+                cursor: (isLoading || !text.trim()) ? 'not-allowed' : 'pointer',
+              }}
             >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing Forensics...</span>
-                </>
-              ) : (
-                <span>Analyze Pasted Content &rarr;</span>
-              )}
+              {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing…</> : <><Zap className="w-4 h-4" /> Run Analysis <ArrowRight className="w-4 h-4" /></>}
             </button>
           </div>
         </div>
       )}
 
-      {/* Mode 3: Synthetic Test Fixtures */}
-      {activeMode === 'fixtures' && (
-        <div className="space-y-4">
-          <p className="text-xs text-slate-400">
-            Select one of the pre-configured forensic fixtures to inspect specific threat signatures without needing external sample files:
+      {/* ── Fixtures mode ───────────────────────────────────────── */}
+      {mode === 'fixtures' && (
+        <div className="space-y-3">
+          <p className="text-xs text-[#6B7280]">
+            Pre-configured forensic fixtures let you test specific threat signatures without external samples.
           </p>
-
-          <div className="space-y-2.5">
-            {fixtures.map((f) => (
+          {fixtures.map(f => {
+            const lm = labelMap[f.expectedLabel] ?? { color: '#4B5563', bg: '#F3F4F6', border: '#E5E7EB', label: 'UNKNOWN' };
+            return (
               <div
                 key={f.id}
-                className="p-4 bg-slate-900/60 border border-slate-800 rounded flex items-center justify-between gap-4 hover:border-slate-700 transition-colors"
+                className="group relative p-5 rounded-2xl overflow-hidden transition-all"
+                style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = '#D1D5DB'; (e.currentTarget as HTMLElement).style.background = '#F9FAFB'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = '#E5E7EB'; (e.currentTarget as HTMLElement).style.background = '#FFFFFF'; }}
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-xs font-semibold text-slate-100">
-                      {f.name}
-                    </span>
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700">
-                      {f.category.replace('_', ' ')}
-                    </span>
+                <div className="relative flex items-center gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 mb-1.5 flex-wrap">
+                      <span className="text-sm font-bold text-[#111827]">{f.name}</span>
+                      <span className="text-[9px] font-black tracking-widest px-2.5 py-0.5 rounded-full" style={{ background: lm.bg, color: lm.color, border: `1px solid ${lm.border}` }}>
+                        {lm.label}
+                      </span>
+                      <span className="text-[9px] font-mono uppercase tracking-widest text-[#6B7280]">
+                        {f.category.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#6B7280]">{f.description}</p>
                   </div>
-                  <p className="text-xs text-slate-400">
-                    {f.description}
-                  </p>
+                  <button
+                    onClick={() => onLoadFixture(f.id)}
+                    disabled={isLoading}
+                    className="shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold transition-all"
+                    style={{ background: '#111827', color: '#FFFFFF' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#1F2937'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#111827'; }}
+                  >
+                    {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><Zap className="w-3.5 h-3.5" /> Analyze</>}
+                  </button>
                 </div>
-
-                <button
-                  onClick={() => onLoadFixture(f.id)}
-                  disabled={isLoading}
-                  className="px-3.5 py-1.5 text-xs font-medium text-cyan-400 hover:text-cyan-300 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/60 rounded transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5"
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <span>Load &amp; Analyze</span>
-                  )}
-                </button>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -5,9 +5,7 @@ import {
   ZoomOut, 
   RotateCcw, 
   Info, 
-  Layers,
-  ShieldAlert,
-  ArrowRight
+  Layers
 } from 'lucide-react';
 import { GraphNode, GraphEdge } from '../../types/forensics';
 
@@ -106,43 +104,43 @@ export const GraphView: React.FC<GraphViewProps> = ({
   const getNodeColor = (type: string) => {
     switch (type) {
       case 'email':
-        return '#38bdf8'; // Sky blue
+        return '#0284c7'; // Sky blue
       case 'sender_address':
       case 'sender_domain':
-        return '#a78bfa'; // Purple
+        return '#7c3aed'; // Purple
       case 'candidate_source_ip':
-        return '#f87171'; // Red / Coral
+        return '#dc2626'; // Muted Red
       case 'mail_server':
-        return '#fbbf24'; // Amber
+        return '#d97706'; // Amber
       case 'url':
       case 'related_domain':
-        return '#34d399'; // Emerald
+        return '#059669'; // Emerald
       default:
-        return '#94a3b8'; // Slate
+        return '#64748b'; // Slate
     }
   };
 
   const getEdgeStyle = (edge: GraphEdge) => {
     if (edge.relationshipType === 'SHARES_INFRASTRUCTURE_WITH') {
-      return { stroke: '#f43f5e', strokeDasharray: '4 4', strokeWidth: 2.5 };
+      return { stroke: '#dc2626', strokeDasharray: '4 4', strokeWidth: 2.5 };
     }
     if (edge.confidence === 'hypothesized') {
-      return { stroke: '#94a3b8', strokeDasharray: '3 3', strokeWidth: 1.5 };
+      return { stroke: '#9ca3af', strokeDasharray: '3 3', strokeWidth: 1.5 };
     }
     if (edge.confidence === 'derived') {
-      return { stroke: '#38bdf8', strokeDasharray: 'none', strokeWidth: 1.8 };
+      return { stroke: '#4b5563', strokeDasharray: 'none', strokeWidth: 1.8 };
     }
-    return { stroke: '#64748b', strokeDasharray: 'none', strokeWidth: 1.5 };
+    return { stroke: '#9ca3af', strokeDasharray: 'none', strokeWidth: 1.5 };
   };
 
   return (
     <div className="space-y-4">
       {/* Controls & Legend Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-900 border border-slate-800 rounded">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-white border border-gray-200 rounded-2xl shadow-2xs">
         <div className="flex items-center gap-2">
-          <Network className="w-4 h-4 text-cyan-400" />
-          <span className="text-xs font-semibold text-slate-200">{title}</span>
-          <span className="text-xs font-mono text-slate-400">
+          <Network className="w-4 h-4 text-[#111827]" />
+          <span className="text-xs font-semibold text-[#111827]">{title}</span>
+          <span className="text-xs font-mono text-[#6B7280]">
             ({nodes.length} nodes · {edges.length} edges)
           </span>
         </div>
@@ -150,21 +148,21 @@ export const GraphView: React.FC<GraphViewProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setZoom(prev => Math.min(2, prev + 0.2))}
-            className="p-1.5 text-slate-400 hover:text-slate-100 bg-slate-800 hover:bg-slate-700 rounded transition-colors"
+            className="p-1.5 text-[#52525B] hover:text-[#111827] bg-[#F3F4F6] hover:bg-gray-200 border border-gray-200 rounded-lg transition-colors"
             title="Zoom In"
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => setZoom(prev => Math.max(0.5, prev - 0.2))}
-            className="p-1.5 text-slate-400 hover:text-slate-100 bg-slate-800 hover:bg-slate-700 rounded transition-colors"
+            className="p-1.5 text-[#52525B] hover:text-[#111827] bg-[#F3F4F6] hover:bg-gray-200 border border-gray-200 rounded-lg transition-colors"
             title="Zoom Out"
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={() => { setZoom(1); setSelectedNode(null); setSelectedEdge(null); }}
-            className="p-1.5 text-slate-400 hover:text-slate-100 bg-slate-800 hover:bg-slate-700 rounded transition-colors"
+            className="p-1.5 text-[#52525B] hover:text-[#111827] bg-[#F3F4F6] hover:bg-gray-200 border border-gray-200 rounded-lg transition-colors"
             title="Reset View"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -173,9 +171,9 @@ export const GraphView: React.FC<GraphViewProps> = ({
       </div>
 
       {/* Main Canvas Viewport */}
-      <div className="relative border border-slate-800 rounded bg-slate-950 overflow-hidden h-[500px]">
+      <div className="relative border border-gray-200 rounded-2xl bg-[#F8F9FA] overflow-hidden h-[500px]">
         {nodes.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-slate-500 italic">
+          <div className="h-full flex items-center justify-center text-xs text-[#6B7280] italic">
             No graph relationships available.
           </div>
         ) : (
@@ -200,16 +198,16 @@ export const GraphView: React.FC<GraphViewProps> = ({
                       y1={src.y}
                       x2={tgt.x}
                       y2={tgt.y}
-                      stroke={isSelected ? '#38bdf8' : style.stroke}
+                      stroke={isSelected ? '#111827' : style.stroke}
                       strokeWidth={isSelected ? style.strokeWidth + 1.5 : style.strokeWidth}
                       strokeDasharray={style.strokeDasharray}
-                      className="transition-colors hover:stroke-cyan-300"
+                      className="transition-colors hover:stroke-[#111827]"
                     />
                     {/* Edge Label on hover / mid point */}
                     <text
                       x={(src.x + tgt.x) / 2}
                       y={(src.y + tgt.y) / 2 - 4}
-                      fill="#64748b"
+                      fill="#6B7280"
                       fontSize="9"
                       fontFamily="monospace"
                       textAnchor="middle"
@@ -243,7 +241,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
                         cy={pos.y}
                         r={radius + 5}
                         fill="none"
-                        stroke="#38bdf8"
+                        stroke="#111827"
                         strokeWidth="2"
                         className="animate-pulse"
                       />
@@ -255,7 +253,7 @@ export const GraphView: React.FC<GraphViewProps> = ({
                       cy={pos.y}
                       r={radius}
                       fill={color}
-                      stroke="#0f172a"
+                      stroke="#ffffff"
                       strokeWidth="2"
                       className="hover:scale-110 transition-transform"
                     />
@@ -264,9 +262,10 @@ export const GraphView: React.FC<GraphViewProps> = ({
                     <text
                       x={pos.x}
                       y={pos.y + radius + 12}
-                      fill="#e2e8f0"
+                      fill="#111827"
                       fontSize="10"
                       fontFamily="monospace"
+                      fontWeight="600"
                       textAnchor="middle"
                       className="pointer-events-none select-none"
                     >
@@ -280,46 +279,46 @@ export const GraphView: React.FC<GraphViewProps> = ({
         )}
 
         {/* Legend Overlay */}
-        <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-800 p-2.5 rounded text-[10px] space-y-1 font-mono backdrop-blur-sm pointer-events-none">
+        <div className="absolute bottom-3 left-3 bg-white/95 border border-gray-200 p-2.5 rounded-xl text-[10px] space-y-1 font-mono backdrop-blur-xs pointer-events-none shadow-xs">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
-            <span className="text-slate-300">Email Root</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-600" />
+            <span className="text-[#374151]">Email Root</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-400" />
-            <span className="text-slate-300">Sender Entity</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-violet-600" />
+            <span className="text-[#374151]">Sender Entity</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-            <span className="text-slate-300">Candidate IP</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-red-600" />
+            <span className="text-[#374151]">Candidate IP</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-            <span className="text-slate-300">Mail Server</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
+            <span className="text-[#374151]">Mail Server</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-            <span className="text-slate-300">Extracted URL</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+            <span className="text-[#374151]">Extracted URL</span>
           </div>
         </div>
       </div>
 
       {/* Node / Edge Details Inspector Panel */}
       {selectedNode && (
-        <div className="p-4 bg-slate-900 border border-slate-800 rounded space-y-2 text-xs">
+        <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-2xs space-y-2 text-xs">
           <div className="flex items-center justify-between">
-            <div className="font-semibold text-slate-200 flex items-center gap-2">
-              <Info className="w-4 h-4 text-cyan-400" />
+            <div className="font-semibold text-[#111827] flex items-center gap-2">
+              <Info className="w-4 h-4 text-[#111827]" />
               <span>Node Inspector: {selectedNode.label}</span>
             </div>
-            <span className="font-mono text-cyan-400 uppercase text-[11px]">
+            <span className="font-mono text-[#52525B] bg-[#F3F4F6] border border-gray-200 px-2 py-0.5 rounded-full uppercase text-[10px]">
               {selectedNode.type}
             </span>
           </div>
-          <div className="text-slate-400 font-mono">ID: {selectedNode.id}</div>
+          <div className="text-[#6B7280] font-mono">ID: {selectedNode.id}</div>
           {selectedNode.evidenceReferences && (
-            <div className="text-slate-300">
-              <span className="text-slate-500">Supporting Evidence:</span>{' '}
+            <div className="text-[#374151]">
+              <span className="text-[#6B7280]">Supporting Evidence:</span>{' '}
               {selectedNode.evidenceReferences.join(', ')}
             </div>
           )}
@@ -327,21 +326,21 @@ export const GraphView: React.FC<GraphViewProps> = ({
       )}
 
       {selectedEdge && (
-        <div className="p-4 bg-slate-900 border border-slate-800 rounded space-y-2 text-xs">
+        <div className="p-4 bg-white border border-gray-200 rounded-2xl shadow-2xs space-y-2 text-xs">
           <div className="flex items-center justify-between">
-            <div className="font-semibold text-slate-200 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-cyan-400" />
+            <div className="font-semibold text-[#111827] flex items-center gap-2">
+              <Layers className="w-4 h-4 text-[#111827]" />
               <span>Relationship Edge Inspector: {selectedEdge.relationshipType}</span>
             </div>
-            <span className="font-mono text-purple-400 uppercase text-[11px]">
+            <span className="font-mono text-[#52525B] bg-[#F3F4F6] border border-gray-200 px-2 py-0.5 rounded-full uppercase text-[10px]">
               Confidence: {selectedEdge.confidence}
             </span>
           </div>
-          <div className="text-slate-400 font-mono">
+          <div className="text-[#6B7280] font-mono">
             {selectedEdge.sourceNode} &rarr; {selectedEdge.targetNode}
           </div>
           {selectedEdge.supportingObservation && (
-            <p className="text-slate-300 leading-relaxed">
+            <p className="text-[#374151] leading-relaxed">
               {selectedEdge.supportingObservation}
             </p>
           )}

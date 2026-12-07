@@ -1,22 +1,46 @@
+# Dependencies
 node_modules/
+
+# Build & bundler outputs
 build/
 dist/
 coverage/
-.DS_Store
-*.log
-.env*
+.vite/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
 !.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
 venv/
 .venv/
 env/
-__pycache__/
-*.pyc
 
-# Large datasets
+# Large datasets & trained model artifacts
 dataset/*.csv
+ml-service/saved_models/*.pkl
+ml-service/saved_models/*.joblib
 
-# Python
-__pycache__/
-*.pyc
-venv/
-.env
+# Local research, audit & reproduction outputs
+research/
+research_outputs/
+research_evidence_recovery_*/
+forensic_dataset_audit_*/
+forensic_audit_reconciliation_*/
+independent_reproduction_*/
+text_model_native_reproduction_*/
