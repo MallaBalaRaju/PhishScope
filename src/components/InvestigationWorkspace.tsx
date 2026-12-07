@@ -1,18 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  ShieldAlert, 
-  Layers, 
-  Key, 
-  Link2, 
-  Server, 
-  Network, 
-  Sparkles, 
-  FileEdit,
-  ArrowLeft,
-  Calendar,
-  User,
-  Mail,
-  Download
+import {
+  ShieldAlert, Layers, Key, Link2, Server, Network,
+  Sparkles, FileEdit, ArrowLeft, Calendar, User, Download, ChevronRight
 } from 'lucide-react';
 import { EmailAnalysis } from '../types/forensics';
 import { OverviewTab } from './workspace/OverviewTab';
@@ -32,159 +21,129 @@ interface InvestigationWorkspaceProps {
   onOpenReportModal: () => void;
 }
 
-export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
-  analysis,
-  onUpdateAnalysis,
-  onBackToDashboard,
-  onOpenReportModal
-}) => {
-  const [activeTab, setActiveTab] = useState<string>('overview');
-  const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
+const TABS = [
+  { id: 'overview', label: 'Overview',       icon: ShieldAlert },
+  { id: 'headers',  label: 'Headers',        icon: Layers },
+  { id: 'auth',     label: 'Auth',           icon: Key },
+  { id: 'content',  label: 'URLs',           icon: Link2 },
+  { id: 'infra',    label: 'Infrastructure', icon: Server },
+  { id: 'graph',    label: 'Graph',          icon: Network },
+  { id: 'ai',       label: 'AI Assistant',   icon: Sparkles },
+  { id: 'notes',    label: 'Notes',          icon: FileEdit },
+];
 
-  const tabs = [
-    { id: 'overview', label: 'Overview & Risk', icon: ShieldAlert },
-    { id: 'headers', label: 'Header Forensics', icon: Layers },
-    { id: 'auth', label: 'Authentication', icon: Key },
-    { id: 'content', label: 'URLs & Content', icon: Link2 },
-    { id: 'infra', label: 'Infrastructure Intel', icon: Server },
-    { id: 'graph', label: 'Relationship Graph', icon: Network },
-    { id: 'ai', label: 'Gemini Assistant', icon: Sparkles },
-    { id: 'notes', label: 'Notes & Report', icon: FileEdit }
-  ];
+export const InvestigationWorkspace: React.FC<InvestigationWorkspaceProps> = ({
+  analysis, onUpdateAnalysis, onBackToDashboard, onOpenReportModal
+}) => {
+  const [activeTab, setActiveTab] = useState('overview');
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const score = analysis.overallAssessment.score;
+  const scoreColor  = score >= 65 ? '#DC2626' : score >= 35 ? '#D97706' : '#059669';
+  const scoreBg     = score >= 65 ? '#FEF2F2' : score >= 35 ? '#FFFBEB' : '#ECFDF5';
+  const scoreBorder = score >= 65 ? '#FECACA' : score >= 35 ? '#FDE68A' : '#A7F3D0';
+  const assessLabel = score >= 65 ? 'HIGH RISK' : score >= 35 ? 'SUSPICIOUS' : 'CLEAN';
 
   return (
-    <div className="max-w-7xl mx-auto py-6 px-6 space-y-6">
-      {/* Top Breadcrumb & Metadata Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
-        <div className="space-y-1">
-          <button
-            onClick={onBackToDashboard}
-            className="text-xs text-slate-400 hover:text-cyan-400 flex items-center gap-1 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Dashboard</span>
-          </button>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-            <span>Investigation:</span>
-            <span className="text-cyan-300 font-mono text-base">
-              {analysis.envelope.subject || 'Untitled Message'}
-            </span>
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono">
-            <span className="flex items-center gap-1">
-              <User className="w-3.5 h-3.5 text-slate-500" />
-              <span>{analysis.envelope.from?.address || 'Unknown From'}</span>
-            </span>
-            <span>·</span>
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              <span>{analysis.envelope.date || analysis.createdAt}</span>
-            </span>
-            <span>·</span>
-            <span className="text-cyan-400 font-bold uppercase">
-              ID: {analysis.analysisId.slice(0, 8)}
-            </span>
-          </div>
-        </div>
+    <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-7 relative z-10">
 
-        {/* Quick Assessment Badge & Export Toolbar Action */}
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => setIsExportModalOpen(true)}
-            disabled={!analysis}
-            title={!analysis ? 'No investigation selected' : 'Export this investigation as JSON, PDF, or Excel'}
-            className="px-3.5 py-2 text-xs font-semibold text-slate-100 bg-slate-900 hover:bg-slate-800 hover:text-cyan-400 border border-slate-700 hover:border-cyan-500/50 rounded-lg shadow-sm transition-all flex items-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Download className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-            <span>Export Investigation</span>
-          </button>
+      {/* ── Header ─────────────────────────────────────────────── */}
+      <div>
+        <button
+          onClick={onBackToDashboard}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold mb-4 transition-colors text-[#6B7280] hover:text-[#111827]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" /> Dashboard <ChevronRight className="w-3 h-3" />
+          <span className="text-[#111827]">Investigation</span>
+        </button>
 
-          <div className="h-8 w-px bg-slate-800 hidden sm:block" />
-
-          <div className="text-right">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-              Risk Score
+        <div className="relative p-6 rounded-3xl overflow-hidden" style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+          <div className="flex flex-col sm:flex-row sm:items-start gap-6">
+            <div className="flex-1 min-w-0 space-y-3">
+              <h1 className="text-xl font-black text-[#111827] leading-tight">
+                {analysis.envelope.subject || 'Untitled Message'}
+              </h1>
+              <div className="flex flex-wrap gap-4 text-xs font-mono text-[#6B7280]">
+                <span className="flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5" /> {analysis.envelope.from?.address || 'Unknown'}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" /> {analysis.envelope.date || analysis.createdAt}
+                </span>
+                <span className="font-mono text-[#52525B]">
+                  ID:{analysis.analysisId.slice(0,8).toUpperCase()}
+                </span>
+              </div>
             </div>
-            <div className={`text-2xl font-bold font-mono tabular-nums ${
-              analysis.overallAssessment.score >= 65 ? 'text-rose-400' :
-              analysis.overallAssessment.score >= 35 ? 'text-amber-400' : 'text-emerald-400'
-            }`}>
-              {analysis.overallAssessment.score}/100
+
+            <div className="flex items-center gap-4 shrink-0">
+              {/* Score badge */}
+              <div className="relative text-center">
+                <div className="relative px-6 py-4 rounded-2xl" style={{ background: scoreBg, border: `1px solid ${scoreBorder}` }}>
+                  <div className="text-[9px] font-black tracking-[0.25em] uppercase font-mono mb-1" style={{ color: scoreColor }}>Risk Score</div>
+                  <div className="text-4xl font-black font-mono tabular-nums" style={{ color: scoreColor }}>{score}</div>
+                  <div className="text-[9px] font-bold tracking-widest mt-1" style={{ color: scoreColor }}>{assessLabel}</div>
+                </div>
+              </div>
+
+              <button
+                onClick={() => setExportOpen(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition-all"
+                style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', color: '#111827' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#F3F4F6'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FFFFFF'; }}
+              >
+                <Download className="w-3.5 h-3.5" /> Export
+              </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Workspace Tabs Navigation */}
-      <div className="flex border-b border-slate-800 overflow-x-auto space-x-1 pb-px scrollbar-none">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                isActive
-                  ? 'border-cyan-400 text-cyan-400 bg-cyan-950/20'
-                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* ── Tabs ───────────────────────────────────────────────── */}
+      <div className="relative">
+        {/* Background track */}
+        <div className="flex gap-1.5 p-1.5 rounded-2xl no-scrollbar overflow-x-auto" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+                style={active ? {
+                  background: '#FFFFFF',
+                  border: '1px solid #E5E7EB',
+                  color: '#111827',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                } : {
+                  border: '1px solid transparent',
+                  color: '#6B7280',
+                }}
+                onMouseEnter={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.6)'; (e.currentTarget as HTMLElement).style.color = '#111827'; } }}
+                onMouseLeave={e => { if (!active) { (e.currentTarget as HTMLElement).style.background = ''; (e.currentTarget as HTMLElement).style.color = '#6B7280'; } }}
+              >
+                <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#111827]' : ''}`} />
+                {label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Active Tab Viewport */}
-      <div className="pt-2">
-        {activeTab === 'overview' && (
-          <OverviewTab
-            analysis={analysis}
-            onNavigateTab={setActiveTab}
-          />
-        )}
-        {activeTab === 'headers' && (
-          <HeaderForensicsTab analysis={analysis} />
-        )}
-        {activeTab === 'auth' && (
-          <AuthenticationTab analysis={analysis} />
-        )}
-        {activeTab === 'content' && (
-          <ContentUrlsTab analysis={analysis} />
-        )}
-        {activeTab === 'infra' && (
-          <InfrastructureTab analysis={analysis} />
-        )}
-        {activeTab === 'graph' && (
-          <GraphView
-            nodes={analysis.graph.nodes}
-            edges={analysis.graph.edges}
-            title={`Infrastructure Graph: ${analysis.envelope.subject || analysis.analysisId.slice(0, 8)}`}
-          />
-        )}
-        {activeTab === 'ai' && (
-          <GeminiAssistantTab
-            analysis={analysis}
-            onUpdateAnalysis={onUpdateAnalysis}
-          />
-        )}
-        {activeTab === 'notes' && (
-          <AnalystNotesTab
-            analysis={analysis}
-            onUpdateAnalysis={onUpdateAnalysis}
-            onOpenReportModal={onOpenReportModal}
-          />
-        )}
+      {/* ── Tab Content ────────────────────────────────────────── */}
+      <div className="relative">
+        {activeTab === 'overview' && <OverviewTab analysis={analysis} onNavigateTab={setActiveTab} />}
+        {activeTab === 'headers'  && <HeaderForensicsTab analysis={analysis} />}
+        {activeTab === 'auth'     && <AuthenticationTab analysis={analysis} />}
+        {activeTab === 'content'  && <ContentUrlsTab analysis={analysis} />}
+        {activeTab === 'infra'    && <InfrastructureTab analysis={analysis} />}
+        {activeTab === 'graph'    && <GraphView nodes={analysis.graph.nodes} edges={analysis.graph.edges} title={`Graph: ${analysis.envelope.subject || analysis.analysisId.slice(0,8)}`} />}
+        {activeTab === 'ai'       && <GeminiAssistantTab analysis={analysis} onUpdateAnalysis={onUpdateAnalysis} />}
+        {activeTab === 'notes'    && <AnalystNotesTab analysis={analysis} onUpdateAnalysis={onUpdateAnalysis} onOpenReportModal={onOpenReportModal} />}
       </div>
 
-      {/* Forensic Investigation Export Modal */}
-      <ExportModal
-        analysis={analysis}
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-      />
+      <ExportModal analysis={analysis} isOpen={exportOpen} onClose={() => setExportOpen(false)} />
     </div>
   );
 };

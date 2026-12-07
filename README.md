@@ -1,104 +1,100 @@
-# PhishScope 🔍
+# PhishScope
 
 > **AI-Powered Email Threat Detection & Infrastructure-Aware Forensics**
 
-PhishScope is a full-stack phishing email forensics platform built for cybersecurity analysts, SOC teams, and academic researchers. It combines RFC-compliant header forensics, SPF/DKIM/DMARC authentication analysis, real trained machine learning classifiers, infrastructure intelligence, and a Gemini AI investigation assistant — all with zero permanent data retention.
+PhishScope is a full-stack phishing email forensics platform built for cybersecurity analysts, SOC teams, and academic researchers. It combines RFC-compliant header forensics, SPF/DKIM/DMARC authentication analysis, modular machine learning inference, infrastructure intelligence, interactive relationship graphs, and a Gemini AI investigation assistant inside a clean light enterprise console with zero permanent data retention.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
 | Module | Capability |
 |--------|------------|
-| 📧 **Email Ingestion** | Upload raw `.eml` files, paste RFC headers, or load synthetic test fixtures |
-| 🔬 **Header Forensics** | SMTP hop reconstruction, transit delta analysis, IP classification, From/Reply-To mismatch detection |
-| 🔐 **Auth Forensics** | SPF, DKIM, DMARC alignment analysis with provenance distinction (reported vs. verified) |
-| 🔗 **URL & Content Analysis** | Defanging, anchor/href mismatch, Punycode/IDN detection, URL shortener tracking |
-| 🤖 **ML Classification** | 4 real trained models: Logistic Regression, Linear SVM, GBDT (XGBoost), Transformer TF-IDF |
-| 🌐 **Infrastructure Intel** | Passive DNS, reverse PTR resolution, provider enrichment |
-| 🕸️ **Graph Correlation** | Node-link graphs correlating emails that share IPs, domains, or relays |
-| 🧠 **Gemini AI Assistant** | 5-pillar structured briefings with prompt-injection defense |
-| 📤 **Export** | PDF, Excel, and JSON forensic report export |
-| 🔒 **Privacy-First** | In-memory only — no raw email ever written to disk |
+| **Email Ingestion** | Upload raw `.eml` / `.txt` / `.msg` files (up to 15 MB), paste RFC 5322 headers/body, or load synthetic test fixtures |
+| **Header Forensics** | Chronological SMTP `Received` hop reconstruction, transit delta & clock-reversal detection, IP classification, From/Reply-To mismatch checks |
+| **Auth Forensics** | SPF, DKIM, and DMARC identifier alignment with explicit provenance tracking (`reported_in_headers`) |
+| **URL & Content Analysis** | Defanged URL extraction (`hxxp://`, `[.]`), anchor/href mismatch detection, Punycode/IDN checks, shortener flagging, SHA-256 attachment hashing |
+| **ML Classification** | Provider-independent `ModelRegistry` with 6 adapters, immutable per-run version snapshots, and optional Python FastAPI serving |
+| **Infrastructure Intel** | Safe passive DNS and reverse PTR resolution with explicit attribution & geolocation limitations |
+| **Graph Correlation** | Interactive single-email and session-wide infrastructure node-link correlation graphs |
+| **Gemini AI Assistant** | 5-pillar evidence-grounded investigation briefings operating strictly on structured forensic findings |
+| **Forensic Exports** | Canonical JSON (Schema 1.0.0), multi-section PDF reports, printable report modal, and 12-sheet Excel workbooks |
+| **Privacy-First** | In-memory session store only — raw email bodies are never written to disk or used for training |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
-```
+```text
 PhishScope/
-├── server/                  # Node.js / Express backend (TypeScript)
-│   ├── pipeline.ts          # Main analysis orchestration pipeline
-│   ├── parser/              # RFC MIME email parser (mailparser)
-│   ├── forensics/           # Header, auth, and content forensics modules
-│   ├── fusion/              # Evidence fusion engine & scoring
-│   ├── ml/                  # ML adapter registry (IMLClassifierAdapter)
-│   ├── intelligence/        # Infrastructure enrichment (DNS, PTR)
-│   ├── graph/               # Relationship graph engine
-│   ├── assistant/           # Gemini AI investigation assistant
-│   ├── store/               # In-memory session store (2hr TTL)
-│   └── fixtures/            # Synthetic test email fixtures
+├── server/                        # Node.js / Express backend (TypeScript)
+│   ├── pipeline.ts                # End-to-end forensic analysis pipeline
+│   ├── parser/                    # RFC MIME email parser (mailparser)
+│   ├── forensics/                 # Header, authentication, and content forensics
+│   ├── fusion/                    # Evidence fusion & risk scoring engine
+│   ├── ml/                        # ModelRegistry, feature extractor & 6 adapters
+│   ├── intelligence/              # DNS / PTR infrastructure enrichment
+│   ├── graph/                     # Single-email & session correlation graph engine
+│   ├── assistant/                 # Gemini evidence-grounded assistant
+│   ├── store/                     # In-memory session store
+│   └── fixtures/                  # Standardized synthetic test email fixtures
 │
-├── ml-service/              # Python FastAPI ML microservice
-│   ├── main.py              # FastAPI app entry point
-│   ├── models.py            # Real model inference adapters
-│   ├── schemas.py           # Pydantic request/response schemas
-│   ├── requirements.txt     # Python dependencies
-│   ├── saved_models/        # Trained .pkl model files (git-ignored)
-│   └── training/            # Training scripts
+├── ml-service/                    # Optional Python FastAPI ML microservice
+│   ├── main.py                    # FastAPI entry point (port 8000)
+│   ├── models.py                  # Model inference adapters
+│   ├── schemas.py                 # Pydantic request/response contracts
+│   ├── requirements.txt           # Python dependencies
+│   ├── saved_models/              # Trained .pkl artifacts (git-ignored)
+│   └── training/                  # Training & GBDT refinement scripts
 │       ├── train_all_models.py
+│       ├── train_pipeline.py
 │       └── refine_gbdt.py
 │
-├── src/                     # React frontend (TypeScript + Tailwind)
-│   ├── components/          # Dashboard, Ingestion, Workspace, Settings views
-│   └── export/              # PDF, Excel, JSON export builders
+├── src/                           # React 19 + Tailwind CSS v4 frontend
+│   ├── components/                # Dashboard, Ingest, Workspace, Correlation, Tests, Settings & Modals
+│   ├── export/                    # JSON, PDF, and Excel (XLSX) export builders
+│   └── types/                     # Shared TypeScript forensic types
 │
-├── tests/                   # Test suite (58 tests)
-├── dataset/                 # Training datasets (git-ignored)
-├── .env.example             # Environment variable template
-├── run_phishscope.bat       # One-click Windows startup script
-└── server.ts                # Express + Vite dev server entry point
+├── tests/                         # Automated verification suite (58 tests)
+├── dataset/                       # Local CSV training corpora (git-ignored)
+├── .env.example                   # Environment variable template
+├── run_phishscope.bat             # Windows launcher for ML service + web app
+└── server.ts                      # Express + Vite server entry point (port 3000)
 ```
 
 ---
 
-## 🤖 ML Models
+## Machine Learning Architecture
 
-PhishScope includes **4 real trained classifiers**, all trained on 5 public phishing/spam datasets:
+### Registered Adapters (`ModelRegistry`)
 
-| Model | Algorithm | Training Data | Purpose |
-|-------|-----------|--------------|---------|
-| `lr_tfidf_pipeline.pkl` | Logistic Regression + TF-IDF | 157K emails | Fast, interpretable baseline |
-| `svm_tfidf_pipeline.pkl` | Linear SVM + TF-IDF | 157K emails | High-precision text classification |
-| `gbdt_xgboost_model.pkl` | XGBoost GBDT | Structured forensic features | SPF/DKIM/DMARC-aware scoring |
-| `transformer_tfidf_pipeline.pkl` | SGD Classifier + TF-IDF | 157K emails | Transformer-style representation |
+The Node backend registers **6 standardized adapters** with runtime switching (`Settings` tab) and immutable version snapshot locking per analysis:
 
-**Datasets used for training:**
+1. `unconfigured-baseline` — Safe default heuristic/unconfigured state
+2. `tfidf-logistic-regression` — Logistic Regression + TF-IDF adapter
+3. `tfidf-linear-svm` — Linear SVM + TF-IDF adapter (hyperplane margin semantics)
+4. `gbdt-structured-forensics` — XGBoost GBDT on structured four-state forensic features
+5. `transformer-classifier` — Transformer TF-IDF / SGD classifier adapter
+6. `remote-http-serving` — SSRF-hardened HTTP connector (`RemoteHttpServingAdapter`) for external FastAPI / TorchServe / Triton endpoints
 
-| Dataset | Size | Source |
-|---------|------|--------|
-| `phishing_email.csv` | ~82K emails | Phishing corpus |
-| `Enron.csv` | ~30K emails | Enron legitimate email corpus |
-| `emails.csv` | ~5K emails | Mixed corpus |
-| `CEAS_08.csv` | ~39K emails | 2008 spam competition |
-| `SpamAssassin.csv` | ~5.8K emails | Holdout test set |
+### Trained Artifacts (`ml-service/saved_models/`)
 
-> The ML microservice runs on **port 8000** (Python/FastAPI) and is called by the Node backend via HTTP.
+- `lr_tfidf_pipeline.pkl`
+- `svm_tfidf_pipeline.pkl`
+- `gbdt_xgboost_model.pkl` (+ `gbdt_feature_names.pkl`, `gbdt_feature_importance.pkl`)
+- `transformer_tfidf_pipeline.pkl`
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
 | Tool | Version |
 |------|---------|
-| Node.js | ≥ 18.x |
-| Python | ≥ 3.10 |
-| npm | ≥ 9.x |
-| Git | any recent |
-
----
+| Node.js | >= 18.x |
+| npm | >= 9.x |
+| Python (optional, for `ml-service`) | >= 3.10 |
 
 ### 1. Clone the Repository
 
@@ -107,26 +103,20 @@ git clone https://github.com/MallaBalaRaju/PhishScope.git
 cd PhishScope
 ```
 
----
-
 ### 2. Configure Environment Variables
-
-Copy the example env file and fill in your values:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`:
+Update `.env` with your configuration:
 
 ```env
-GEMINI_API_KEY=your_gemini_api_key_here
-APP_URL=http://localhost:3000
+GEMINI_API_KEY="your_gemini_api_key_here"
+APP_URL="http://localhost:3000"
 ```
 
-> **Get your Gemini API key** at [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
-
----
+> Obtain a Gemini API key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Without `GEMINI_API_KEY`, the assistant falls back deterministically while keeping all forensic pipelines operational.
 
 ### 3. Install Node.js Dependencies
 
@@ -134,9 +124,7 @@ APP_URL=http://localhost:3000
 npm install
 ```
 
----
-
-### 4. Set Up Python Virtual Environment (ML Service)
+### 4. Set Up Python ML Microservice (Optional)
 
 ```bash
 cd ml-service
@@ -145,172 +133,112 @@ python -m venv venv
 # Windows
 venv\Scripts\activate
 
-# macOS/Linux
+# macOS / Linux
 source venv/bin/activate
 
 pip install -r requirements.txt
 cd ..
 ```
 
----
-
-### 5. Train the ML Models
-
-> ⚠️ Requires the datasets in `dataset/`. Download from the links in `dataset/README.md` or place your own CSVs.
+To train or refresh `.pkl` models from CSV files in `dataset/`:
 
 ```bash
 cd ml-service
 python training/train_all_models.py
-python training/refine_gbdt.py   # optional: refine GBDT with forensic features
+python training/refine_gbdt.py
 cd ..
 ```
 
-Trained models will be saved to `ml-service/saved_models/`.
+### 5. Run the Application
 
----
-
-### 6. Run the Application
-
-**Option A — One-click (Windows):**
+**Option A — Windows One-Click Launcher:**
 
 ```bat
 run_phishscope.bat
 ```
 
-**Option B — Manual (two terminals):**
+**Option B — Manual (Two Terminals):**
 
-**Terminal 1 — Python ML Service:**
+Terminal 1 (Python ML Service — optional):
 ```bash
 cd ml-service
 venv\Scripts\activate          # Windows
 # source venv/bin/activate     # macOS/Linux
-python -m uvicorn main:app --host 127.0.0.1 --port 8000
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-**Terminal 2 — Node Web App:**
+Terminal 2 (Node + Vite Web App):
 ```bash
 npm run dev
 ```
 
-**Then open:** [http://localhost:3000](http://localhost:3000)
+Open **[http://localhost:3000](http://localhost:3000)**.
 
 ---
 
-## 🧪 Running Tests
+## Scripts & Verification
 
 ```bash
-npm test
+npm run lint     # TypeScript typecheck (tsc --noEmit)
+npm run build    # Production Vite bundle into dist/
+npm test         # Run all 58 automated unit & integration tests (tests/run_tests.ts)
 ```
 
-> 58 unit and integration tests covering forensics, scoring, parsing, and adapter contracts.
+You can also execute the test suite directly from the **Tests** tab in the UI (`POST /api/test/run`).
 
 ---
 
-## 🔌 ML Microservice API
+## API Reference
 
-The Python FastAPI microservice exposes:
+### Node.js Express API (`server.ts`, port `3000`)
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/` | GET | Service status |
-| `/health` | GET | Health check |
-| `/predict` | POST | Run ML classification |
-| `/models` | GET | List available models |
+| `/api/health` | `GET` | Service status, provider configuration, and session metrics |
+| `/api/fixtures` | `GET` | List synthetic forensic test fixtures |
+| `/api/analyze/sample` | `POST` | Run analysis pipeline on a synthetic fixture |
+| `/api/analyze/paste` | `POST` | Analyze pasted raw RFC email headers or body text |
+| `/api/analyze/upload` | `POST` | Analyze uploaded `.eml` / `.txt` / `.msg` content |
+| `/api/analyses` | `GET` / `DELETE` | List all session analyses or wipe in-memory session store |
+| `/api/analyses/:id` | `GET` | Retrieve full forensic analysis record |
+| `/api/analyses/:id/notes` | `POST` | Save session-scoped analyst case notes |
+| `/api/analyses/:id/assistant` | `POST` | Generate Gemini 5-pillar investigation briefing |
+| `/api/graph/session` | `GET` | Retrieve multi-email infrastructure correlation graph |
+| `/api/models` | `GET` | List registered ML adapters and health status |
+| `/api/models/select` | `POST` | Switch the active ML adapter |
+| `/api/models/remote` | `GET` | Inspect remote HTTP serving connector config |
+| `/api/models/remote/configure` | `POST` | Validate and update SSRF-hardened remote endpoint |
+| `/api/test/run` | `POST` | Execute the 58-test forensic verification suite |
 
-**Example `/predict` request:**
-```json
-{
-  "email_text": "Subject: Urgent account verification\n\nClick here to verify...",
-  "features": {
-    "spf_pass": false,
-    "dkim_pass": false,
-    "dmarc_pass": false,
-    "url_count": 3,
-    "has_suspicious_urls": true
-  }
-}
-```
+### Python ML Microservice (`ml-service/main.py`, port `8000`)
 
-**Example response:**
-```json
-{
-  "verdict": "likely_phishing",
-  "confidence": 97,
-  "model_scores": {
-    "lr": 0.95,
-    "svm": 0.98,
-    "gbdt": 0.99,
-    "transformer": 0.96
-  }
-}
-```
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | `GET` | Service metadata and available endpoints |
+| `/health` | `GET` | Health and experimental validation status |
+| `/models` | `GET` | Enumerate loaded Python model adapters |
+| `/predict` | `POST` | Predict from `StandardizedModelFeatures` (`Schema 2.0.0`) |
 
 ---
 
-## 🔒 Privacy & Security Design
+## Privacy & Security Design
 
-- **Zero disk retention**: `.eml` files and email bodies are processed entirely in-memory per request
-- **Session-scoped storage**: All session data auto-expires after **2 hours**
-- **One-click wipe**: Users can clear all session data instantly
-- **No training on uploads**: Raw email content is never used for model training
-- **Gemini receives only sanitized metadata**: Raw bodies are never forwarded to the AI assistant
-- **API keys via `.env` only**: Never hardcoded — `.env` is git-ignored
-
----
-
-## 🌿 Branch Structure
-
-| Branch | Purpose |
-|--------|---------|
-| `main` | Stable, production-ready code |
-| `ML-Training` | ML pipeline, model training scripts, and microservice |
+- **Zero disk retention:** Uploaded `.eml` files and pasted email bodies are processed strictly in memory and never persisted to disk.
+- **One-click session wipe:** Analysts can purge all in-memory analyses, findings, and correlation graphs from the navbar or **Settings**.
+- **Sanitized AI & export boundaries:** The Gemini assistant receives structured forensic indicators rather than raw email bodies; exports omit sensitive raw snippets by default unless explicitly enabled.
+- **SSRF-hardened remote ML connector:** Blocks cloud metadata (`169.254.169.254`) and private RFC 1918 ranges for external endpoints, enforces HTTPS outside localhost, and avoids silent fallback on remote failures.
+- **Secrets management:** API keys live only in `.env` (git-ignored).
 
 ---
 
-## 📦 Tech Stack
+## Tech Stack
 
-**Frontend:**
-- React 19 + TypeScript
-- Tailwind CSS v4
-- Vite 8
-- Lucide React icons
-- Motion (animations)
-
-**Backend (Node):**
-- Express 4
-- TypeScript / tsx
-- mailparser (RFC MIME parsing)
-- @google/genai (Gemini AI)
-- jspdf, xlsx (export)
-
-**ML Microservice (Python):**
-- FastAPI + Uvicorn
-- scikit-learn (LR, SVM, SGD)
-- XGBoost (GBDT)
-- pandas, numpy, joblib
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4, Vite 8, Lucide React, Motion
+- **Backend:** Node.js, Express 4, `tsx`, `mailparser`, `@google/genai`, `jspdf`, `jspdf-autotable`, `xlsx`
+- **ML Microservice:** Python, FastAPI, Uvicorn, Pydantic, scikit-learn, XGBoost, joblib
 
 ---
 
-## 🗂️ Project Status
+## License
 
-This project is a **capstone research project** in active development.
-
-- ✅ Phase 1 — Core forensics pipeline, UI, evidence fusion
-- ✅ Phase 2 — Real ML training pipeline, 4 trained model adapters, Python microservice
-- 🔄 Phase 3 — Model fine-tuning, deployment, documentation
-
----
-
-## 📄 License
-
-This project is for academic and research purposes.
-
----
-
-## 👥 Authors
-
-Developed as part of a Cybersecurity Capstone Project.
-
-> *"Evidence-grounded, privacy-first email threat intelligence."*
-#   P h i s h S c o p e  
- 
+Developed for academic research and cybersecurity forensic education.

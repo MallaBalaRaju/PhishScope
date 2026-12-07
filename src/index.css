@@ -1,10 +1,118 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  body {
-    background-color: #0b0f17;
-    color: #e2e8f0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  }
+/* ─── Design Tokens ──────────────────────────────────────────────────────── */
+:root {
+  --bg:           #ffffff;
+  --bg-2:         #f8f9fa;
+  --surface:      #ffffff;
+  --surface-sub:  #f4f5f7;
+  --text-primary: #111827;
+  --text-muted:   #52525b;
+  --text-subtle:  #6b7280;
+  --accent:       #111827;
+  --rose:         #dc2626;
+  --amber:        #d97706;
+  --emerald:      #059669;
+  --border:       #e5e7eb;
+  --border-strong:#d1d5db;
+}
+
+/* ─── Base ───────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color-scheme: light;
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-x: hidden;
+}
+
+/* ─── Scrollbar ──────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(17,24,39,0.16); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(17,24,39,0.3); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* ─── Keyframes ──────────────────────────────────────────────────────────── */
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── Utility Classes ────────────────────────────────────────────────────── */
+
+.gradient-text-cyan {
+  color: #111827;
+}
+.gradient-text-fire {
+  color: #111827;
+}
+
+/* Light surface glass */
+.glass {
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid #e5e7eb;
+}
+.glass-dark {
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid #e5e7eb;
+}
+
+/* Clean hairline borders */
+.neon-border-cyan {
+  border: 1px solid #e5e7eb;
+}
+.neon-border-purple {
+  border: 1px solid #e5e7eb;
+}
+
+/* Subtle dot-grid background pattern */
+.dot-grid {
+  background-image: radial-gradient(rgba(17,24,39,0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Card transition */
+.tilt-card {
+  transition: transform 0.15s ease;
+  will-change: transform;
+}
+
+/* Animated counter */
+.count-up { animation: count-up 0.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+
+/* Fade slide up */
+.fade-slide-up { animation: fadeSlideUp 0.6s cubic-bezier(0.16,1,0.3,1) both; }
+
+/* Spin ring */
+.spin-slow { animation: spin-slow 8s linear infinite; }
+
+/* Shimmer loading */
+.shimmer {
+  background: linear-gradient(90deg, rgba(17,24,39,0.03) 25%, rgba(17,24,39,0.07) 50%, rgba(17,24,39,0.03) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
 }

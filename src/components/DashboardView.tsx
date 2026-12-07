@@ -1,335 +1,317 @@
-import React from 'react';
-import { 
-  ShieldAlert, 
-  ShieldCheck, 
-  AlertTriangle, 
-  HelpCircle, 
-  Server, 
-  ArrowRight,
-  UploadCloud,
-  FileCode,
-  Network
+import React, { useRef, useCallback } from 'react';
+import {
+  ShieldAlert, ShieldCheck, AlertTriangle, HelpCircle,
+  Server, ArrowRight, UploadCloud, FileCode, Network,
+  Zap, Eye, Clock, ChevronRight, TrendingUp, Sparkles
 } from 'lucide-react';
 import { SessionMetrics } from '../types/forensics';
 
 interface DashboardViewProps {
   metrics: SessionMetrics;
   analyses: Array<{
-    analysisId: string;
-    createdAt: string;
-    inputType: string;
-    sourceFilename?: string;
-    subject: string;
-    sender: string;
-    assessment: string;
-    score: number;
-    confidence: string;
-    candidateIpsCount: number;
-    urlsCount: number;
+    analysisId: string; createdAt: string; inputType: string;
+    sourceFilename?: string; subject: string; sender: string;
+    assessment: string; score: number; confidence: string;
+    candidateIpsCount: number; urlsCount: number;
   }>;
   onSelectAnalysis: (id: string) => void;
   onNavigate: (tab: string) => void;
   onLoadSample: (fixtureId: string) => void;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({
-  metrics,
-  analyses,
-  onSelectAnalysis,
-  onNavigate,
-  onLoadSample
-}) => {
-  const getAssessmentBadge = (label: string) => {
-    switch (label) {
-      case 'likely_phishing':
-        return (
-          <span className="text-rose-400 font-medium text-xs">
-            Likely Phishing
-          </span>
-        );
-      case 'potentially_suspicious':
-        return (
-          <span className="text-amber-400 font-medium text-xs">
-            Potentially Suspicious
-          </span>
-        );
-      case 'likely_legitimate':
-        return (
-          <span className="text-emerald-400 font-medium text-xs">
-            Likely Legitimate
-          </span>
-        );
-      case 'insufficient_evidence':
-        return (
-          <span className="text-slate-400 font-medium text-xs">
-            Insufficient Evidence
-          </span>
-        );
-      default:
-        return (
-          <span className="text-slate-300 font-medium text-xs">
-            Inconclusive
-          </span>
-        );
-    }
+/* ─── Subtle hover card hook ──────────────────────────────────────────── */
+const useTilt = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width  - 0.5;
+    const y = (e.clientY - r.top)  / r.height - 0.5;
+    el.style.transform = `perspective(600px) rotateX(${-y * 4}deg) rotateY(${x * 4}deg) translateY(-1px)`;
+  }, []);
+  const onLeave = useCallback(() => {
+    if (ref.current) ref.current.style.transform = '';
+  }, []);
+  return { ref, onMove, onLeave };
+};
+
+/* ─── Assessment pill ─────────────────────────────────────────────────── */
+const Pill: React.FC<{ label: string }> = ({ label }) => {
+  const map: Record<string, { t: string; bg: string; border: string; color: string }> = {
+    likely_phishing:        { t: '⚠ Phishing',     bg: '#FEF2F2', border: '#FECACA', color: '#DC2626' },
+    potentially_suspicious: { t: '◈ Suspicious',   bg: '#FFFBEB', border: '#FDE68A', color: '#D97706' },
+    likely_legitimate:      { t: '✓ Legitimate',   bg: '#ECFDF5', border: '#A7F3D0', color: '#059669' },
+    insufficient_evidence:  { t: '? Insufficient', bg: '#F3F4F6', border: '#E5E7EB', color: '#4B5563' },
   };
+  const v = map[label] ?? { t: '~ Inconclusive', bg: '#F3F4F6', border: '#E5E7EB', color: '#4B5563' };
+  return (
+    <span style={{ background: v.bg, border: `1px solid ${v.border}`, color: v.color, fontSize: '10px', fontWeight: 700, padding: '2px 10px', borderRadius: '999px', letterSpacing: '0.05em', whiteSpace: 'nowrap' }}>
+      {v.t}
+    </span>
+  );
+};
+
+/* ─── Score bar ───────────────────────────────────────────────────────── */
+const ScoreBar: React.FC<{ score: number }> = ({ score }) => {
+  const color = score >= 65 ? '#DC2626' : score >= 35 ? '#D97706' : '#059669';
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="w-20 h-1.5 rounded-full overflow-hidden" style={{ background: '#E5E7EB' }}>
+        <div style={{ width: `${score}%`, height: '100%', background: color, borderRadius: '999px', transition: 'width 0.8s cubic-bezier(0.16,1,0.3,1)' }} />
+      </div>
+      <span style={{ color, fontFamily: 'monospace', fontWeight: 800, fontSize: '12px' }}>{score}</span>
+    </div>
+  );
+};
+
+/* ─── Stat card ───────────────────────────────────────────────────────── */
+const StatCard: React.FC<{
+  label: string; value: number; sub: string; icon: React.ElementType;
+  color: string; iconBg: string; iconBorder: string; delay: number;
+}> = ({
+  label, value, sub, icon: Icon, color, iconBg, iconBorder, delay
+}) => {
+  const { ref, onMove, onLeave } = useTilt();
+  return (
+    <div
+      ref={ref}
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      className="tilt-card cursor-default"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <div
+        className="relative p-5 rounded-2xl overflow-hidden h-full"
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #E5E7EB',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+          transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+        }}
+      >
+        <div className="flex items-start justify-between mb-3">
+          <div className="p-2 rounded-xl" style={{ background: iconBg, border: `1px solid ${iconBorder}` }}>
+            <Icon className="w-4 h-4" style={{ color }} />
+          </div>
+          <span className="text-[9px] font-bold tracking-widest uppercase font-mono text-[#6B7280]">
+            {sub}
+          </span>
+        </div>
+        <div className="text-4xl font-black font-mono tabular-nums text-[#111827] mb-1">
+          {value}
+        </div>
+        <div className="text-xs font-semibold text-[#52525B]">{label}</div>
+      </div>
+    </div>
+  );
+};
+
+/* ─── Fixture card ────────────────────────────────────────────────────── */
+const FixtureCard: React.FC<{
+  id: string; title: string; desc: string; tag: string;
+  color: string; tagBg: string; tagBorder: string; onLoad: (id: string) => void;
+}> = ({
+  id, title, desc, tag, color, tagBg, tagBorder, onLoad
+}) => {
+  const { ref, onMove, onLeave } = useTilt();
+  return (
+    <div ref={ref} onMouseMove={onMove} onMouseLeave={onLeave} className="tilt-card">
+      <button
+        onClick={() => onLoad(id)}
+        className="relative w-full text-left p-5 rounded-2xl overflow-hidden transition-all"
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #E5E7EB',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+        }}
+        onMouseEnter={e => {
+          (e.currentTarget as HTMLElement).style.borderColor = '#D1D5DB';
+          (e.currentTarget as HTMLElement).style.background = '#F9FAFB';
+        }}
+        onMouseLeave={e => {
+          (e.currentTarget as HTMLElement).style.borderColor = '#E5E7EB';
+          (e.currentTarget as HTMLElement).style.background = '#FFFFFF';
+        }}
+      >
+        <div className="mb-3">
+          <span className="text-[9px] font-black tracking-[0.2em] uppercase px-2.5 py-1 rounded-full" style={{ background: tagBg, color, border: `1px solid ${tagBorder}` }}>
+            {tag}
+          </span>
+        </div>
+        <div className="text-sm font-bold text-[#111827] mb-1">{title}</div>
+        <div className="text-xs leading-relaxed text-[#6B7280]">{desc}</div>
+        <div className="mt-3 flex items-center gap-1 text-[11px] font-semibold text-[#111827]">
+          Run Analysis <ChevronRight className="w-3.5 h-3.5" />
+        </div>
+      </button>
+    </div>
+  );
+};
+
+/* ─── Main Dashboard ──────────────────────────────────────────────────── */
+export const DashboardView: React.FC<DashboardViewProps> = ({
+  metrics, analyses, onSelectAnalysis, onNavigate, onLoadSample
+}) => {
+  const statCards = [
+    { label: 'Analyzed',      value: metrics.totalAnalyzed,               sub: 'Session total',  icon: TrendingUp,    color: '#475569', iconBg: '#F1F5F9', iconBorder: '#E2E8F0', delay: 0   },
+    { label: 'Phishing',      value: metrics.phishingCount,               sub: 'High risk',      icon: ShieldAlert,   color: '#DC2626', iconBg: '#FEF2F2', iconBorder: '#FECACA', delay: 60  },
+    { label: 'Suspicious',    value: metrics.suspiciousCount,             sub: 'Anomalous',      icon: AlertTriangle, color: '#D97706', iconBg: '#FFFBEB', iconBorder: '#FDE68A', delay: 120 },
+    { label: 'Legitimate',    value: metrics.legitimateCount,             sub: 'Auth passed',    icon: ShieldCheck,   color: '#059669', iconBg: '#ECFDF5', iconBorder: '#A7F3D0', delay: 180 },
+    { label: 'Inconclusive',  value: metrics.inconclusiveCount,           sub: 'Partial data',   icon: HelpCircle,    color: '#64748B', iconBg: '#F8FAFC', iconBorder: '#E2E8F0', delay: 240 },
+    { label: 'Auth Warnings', value: metrics.authenticationWarningsCount, sub: 'SPF/DKIM/DMARC', icon: Server,        color: '#475569', iconBg: '#F1F5F9', iconBorder: '#E2E8F0', delay: 300 },
+  ];
+
+  const fixtures = [
+    { id: 'fixture-02-credential-phish',   title: 'Banking Credential Phish',  desc: 'SPF fail · Direct IP link · Anchor text mismatch',    tag: 'PHISHING',  color: '#DC2626', tagBg: '#FEF2F2', tagBorder: '#FECACA' },
+    { id: 'fixture-03-routing-anomaly',    title: 'Forged Routing Chain',       desc: 'Negative transit time · Clock reversal · Relay hop',  tag: 'ANOMALY',   color: '#D97706', tagBg: '#FFFBEB', tagBorder: '#FDE68A' },
+    { id: 'fixture-04-punycode-homoglyph', title: 'Punycode IDN Homoglyph',     desc: 'xn--pple-43d.com · Cyrillic lookalike domain',        tag: 'SPOOF',     color: '#475569', tagBg: '#F1F5F9', tagBorder: '#E2E8F0' },
+    { id: 'fixture-01-legitimate',         title: 'Legitimate Newsletter',       desc: 'SPF/DKIM/DMARC pass · Clean routing chain',           tag: 'LEGIT',     color: '#059669', tagBg: '#ECFDF5', tagBorder: '#A7F3D0' },
+  ];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto py-6 px-6">
-      {/* Title & Scope Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-100">
-            Analyst Security Operations Console
+    <div className="max-w-screen-xl mx-auto px-6 py-10 space-y-10 relative z-10">
+
+      {/* ── Hero header ──────────────────────────────────────────── */}
+      <div className="relative">
+        <div className="relative">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-4" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>
+            <Sparkles className="w-3.5 h-3.5 text-[#111827]" />
+            <span className="text-[11px] font-bold tracking-widest uppercase text-[#111827]">Security Operations Console</span>
+          </div>
+          <h1 className="text-5xl font-black tracking-tight leading-none mb-3 text-[#111827]">
+            <span>Email Threat</span>{' '}
+            <span>Intelligence</span>
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Real-time session triage, email header forensics, SPF/DKIM verification, and infrastructure intelligence.
+          <p className="text-sm text-[#52525B] max-w-lg leading-relaxed">
+            RFC-compliant forensic analysis · SPF/DKIM/DMARC verification · Infrastructure intelligence · AI-powered threat classification
           </p>
         </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono text-slate-400 bg-slate-900 px-3 py-1.5 rounded border border-slate-800">
-          <span className="w-2 h-2 rounded-full bg-cyan-400" />
-          <span>Storage: In-Memory Session (RFC Compliant)</span>
-        </div>
       </div>
 
-      {/* Primary Metrics Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-slate-400 font-medium">Session Analyzed</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-100 mt-1">
-            {metrics.totalAnalyzed}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">Total in session</div>
-        </div>
-
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-rose-400 font-medium flex items-center gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Likely Phishing</span>
-          </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-rose-300 mt-1">
-            {metrics.phishingCount}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">High-risk indicators</div>
-        </div>
-
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-amber-400 font-medium flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            <span>Suspicious</span>
-          </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-amber-300 mt-1">
-            {metrics.suspiciousCount}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">Anomalous routing/urls</div>
-        </div>
-
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-emerald-400 font-medium flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Legitimate</span>
-          </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-emerald-300 mt-1">
-            {metrics.legitimateCount}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">Auth &amp; headers passed</div>
-        </div>
-
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Inconclusive</span>
-          </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-300 mt-1">
-            {metrics.inconclusiveCount}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">Partial or missing data</div>
-        </div>
-
-        <div className="p-4 bg-slate-900/60 border border-slate-800 rounded">
-          <div className="text-xs text-purple-400 font-medium flex items-center gap-1.5">
-            <Server className="w-3.5 h-3.5" />
-            <span>Auth Warnings</span>
-          </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-purple-300 mt-1">
-            {metrics.authenticationWarningsCount}
-          </div>
-          <div className="text-xs text-slate-400 mt-1">SPF/DKIM/DMARC flags</div>
-        </div>
+      {/* ── Stat cards ───────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        {statCards.map((s) => <StatCard key={s.label} {...s} />)}
       </div>
 
-      {/* Main Content Area */}
+      {/* ── Main content ─────────────────────────────────────────── */}
       {analyses.length === 0 ? (
-        /* Empty State */
-        <div className="p-10 border border-dashed border-slate-800 rounded text-center bg-slate-900/30 space-y-6">
-          <div className="w-12 h-12 mx-auto rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400">
-            <UploadCloud className="w-6 h-6 text-cyan-400" />
-          </div>
+        /* ── Empty state ──────────────────────────────── */
+        <div className="relative rounded-3xl overflow-hidden" style={{ border: '1px dashed #D1D5DB', background: '#F9FAFB' }}>
+          <div className="relative py-20 px-6 text-center space-y-8">
+            {/* Clean upload icon badge */}
+            <div className="relative mx-auto w-24 h-24">
+              <div
+                className="relative w-24 h-24 rounded-full flex items-center justify-center"
+                style={{
+                  background: '#FFFFFF',
+                  border: '1px solid #E5E7EB',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+                }}
+              >
+                <UploadCloud className="w-9 h-9 text-[#111827] relative z-10" />
+              </div>
+            </div>
 
-          <div className="max-w-md mx-auto space-y-2">
-            <h3 className="text-lg font-semibold text-slate-100">
-              No Emails Analyzed in Current Session
-            </h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Upload a raw RFC 5322 <span className="font-mono text-slate-300">.eml</span> file, paste email headers, or load one of the standardized forensic test fixtures below to inspect live routing and threat intelligence.
-            </p>
-          </div>
+            <div className="max-w-md mx-auto space-y-3">
+              <h2 className="text-2xl font-black text-[#111827]">No Emails Analyzed</h2>
+              <p className="text-sm text-[#6B7280] leading-relaxed">
+                Upload an <code className="font-mono text-[#111827] px-1.5 py-0.5 rounded" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>.eml</code> file, paste email headers, or run a forensic test fixture below.
+              </p>
+            </div>
 
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <button
-              onClick={() => onNavigate('ingestion')}
-              className="px-4 py-2 text-xs font-medium text-slate-950 bg-cyan-400 hover:bg-cyan-300 rounded transition-colors"
-            >
-              Upload or Paste Email
-            </button>
-            <button
-              onClick={() => onLoadSample('fixture-02-credential-phish')}
-              className="px-4 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 transition-colors"
-            >
-              Load Sample: Banking Credential Phish
-            </button>
-            <button
-              onClick={() => onLoadSample('fixture-01-legitimate')}
-              className="px-4 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded border border-slate-700 transition-colors"
-            >
-              Load Sample: Legitimate Digest
-            </button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button
+                onClick={() => onNavigate('ingestion')}
+                className="flex items-center gap-2 px-7 py-3 rounded-full text-sm font-semibold transition-colors"
+                style={{ background: '#111827', color: '#FFFFFF', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#1F2937'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#111827'; }}
+              >
+                <Zap className="w-4 h-4" /> Analyze Email
+              </button>
+              <button
+                onClick={() => onLoadSample('fixture-02-credential-phish')}
+                className="flex items-center gap-2 px-7 py-3 rounded-full text-sm font-semibold transition-colors"
+                style={{ background: '#FFFFFF', border: '1px solid #E5E7EB', color: '#111827' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#F3F4F6'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FFFFFF'; }}
+              >
+                <Eye className="w-4 h-4" /> Load Sample
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        /* Recent Session Analyses Table */
+        /* ── Analysis table ───────────────────────────── */
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-100">
-              Recent Session Analyses
-            </h2>
+            <h2 className="text-lg font-black text-[#111827]">Session Analyses</h2>
             <button
               onClick={() => onNavigate('correlation')}
-              className="text-xs font-medium text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
+              className="flex items-center gap-1.5 text-xs font-semibold transition-colors text-[#111827] hover:text-[#52525B]"
             >
-              <Network className="w-3.5 h-3.5" />
-              <span>Inspect Infrastructure Correlation Graph</span>
-              <ArrowRight className="w-3 h-3 ml-0.5" />
+              <Network className="w-3.5 h-3.5" /> Correlation Graph <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="border border-slate-800 rounded overflow-hidden bg-slate-900/40">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 font-mono">
-                <tr>
-                  <th className="py-2.5 px-4">Subject</th>
-                  <th className="py-2.5 px-4">Sender Address</th>
-                  <th className="py-2.5 px-4">Assessment</th>
-                  <th className="py-2.5 px-4 text-right">Risk Score</th>
-                  <th className="py-2.5 px-4 text-center">Candidate IPs</th>
-                  <th className="py-2.5 px-4 text-center">URLs</th>
-                  <th className="py-2.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {analyses.map((a) => (
-                  <tr
-                    key={a.analysisId}
-                    className="hover:bg-slate-800/40 transition-colors group cursor-pointer"
-                    onClick={() => onSelectAnalysis(a.analysisId)}
+          <div className="rounded-2xl overflow-hidden" style={{ border: '1px solid #E5E7EB', background: '#FFFFFF', boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
+            {/* Header row */}
+            <div className="grid grid-cols-[1fr_200px_140px_140px_60px_80px] gap-4 px-6 py-3" style={{ borderBottom: '1px solid #E5E7EB', background: '#F9FAFB' }}>
+              {['Subject', 'Sender', 'Assessment', 'Risk', 'IPs', ''].map((h, i) => (
+                <span key={i} className="text-[9px] font-black uppercase tracking-[0.2em] font-mono text-[#6B7280]">{h}</span>
+              ))}
+            </div>
+
+            {analyses.map((a, idx) => (
+              <div
+                key={a.analysisId}
+                onClick={() => onSelectAnalysis(a.analysisId)}
+                className="grid grid-cols-[1fr_200px_140px_140px_60px_80px] gap-4 items-center px-6 py-4 cursor-pointer transition-all group"
+                style={{ borderBottom: idx < analyses.length - 1 ? '1px solid #F3F4F6' : '' }}
+                onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#F9FAFB'; }}
+                onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = ''; }}
+              >
+                <div>
+                  <div className="text-sm font-semibold text-[#111827] truncate transition-colors">{a.subject}</div>
+                  <div className="flex items-center gap-1 mt-0.5 text-[10px] font-mono text-[#6B7280]">
+                    <Clock className="w-3 h-3" /> {new Date(a.createdAt).toLocaleTimeString()}
+                  </div>
+                </div>
+                <div className="text-xs font-mono truncate text-[#52525B]">{a.sender}</div>
+                <div><Pill label={a.assessment} /></div>
+                <div><ScoreBar score={a.score} /></div>
+                <div className="text-xs font-mono text-center text-[#52525B]">{a.candidateIpsCount}</div>
+                <div>
+                  <button
+                    onClick={e => { e.stopPropagation(); onSelectAnalysis(a.analysisId); }}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-bold transition-all"
+                    style={{ color: '#111827', background: '#F3F4F6', border: '1px solid #E5E7EB' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E5E7EB'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#F3F4F6'; }}
                   >
-                    <td className="py-3 px-4 text-slate-200 font-medium max-w-xs truncate">
-                      {a.subject}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-slate-400 max-w-xs truncate">
-                      {a.sender}
-                    </td>
-                    <td className="py-3 px-4">
-                      {getAssessmentBadge(a.assessment)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums">
-                      <span className={
-                        a.score >= 65 ? 'text-rose-400 font-bold' :
-                        a.score >= 35 ? 'text-amber-400 font-semibold' : 'text-emerald-400'
-                      }>
-                        {a.score}/100
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-400">
-                      {a.candidateIpsCount}
-                    </td>
-                    <td className="py-3 px-4 text-center font-mono tabular-nums text-slate-400">
-                      {a.urlsCount}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectAnalysis(a.analysisId);
-                        }}
-                        className="px-2.5 py-1 text-xs text-cyan-400 hover:text-cyan-300 font-medium hover:bg-cyan-950/40 rounded transition-colors"
-                      >
-                        Open Workspace &rarr;
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    Open <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Synthetic Test Fixtures Quick-Launch Strip */}
-      <div className="border border-slate-800/80 rounded p-4 bg-slate-900/30 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileCode className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-xs font-semibold text-slate-200">
-              Standardized Synthetic Forensic Test Fixtures
-            </h3>
+      {/* ── Fixtures ─────────────────────────────────────────────── */}
+      <div className="space-y-5">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg" style={{ background: '#F3F4F6', border: '1px solid #E5E7EB' }}>
+            <FileCode className="w-4 h-4 text-[#111827]" />
           </div>
-          <span className="text-xs text-slate-400 font-mono">
-            Lab Environment Fixtures
-          </span>
+          <div>
+            <h3 className="text-sm font-black text-[#111827]">Forensic Test Fixtures</h3>
+            <p className="text-xs text-[#6B7280]">Standardized synthetic cases for pipeline validation</p>
+          </div>
         </div>
-
-        <p className="text-xs text-slate-400">
-          Load verified synthetic test cases to test parser fidelity, spoofing detection, negative transit time algorithms, and infrastructure clustering.
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-          <button
-            onClick={() => onLoadSample('fixture-02-credential-phish')}
-            className="text-left p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-rose-800/60 transition-colors group"
-          >
-            <div className="text-xs font-medium text-slate-200 group-hover:text-rose-300">
-              Banking Credential Phish
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">
-              SPF fail, direct IP link, anchor text mismatch.
-            </div>
-          </button>
-
-          <button
-            onClick={() => onLoadSample('fixture-03-routing-anomaly')}
-            className="text-left p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-amber-800/60 transition-colors group"
-          >
-            <div className="text-xs font-medium text-slate-200 group-hover:text-amber-300">
-              Forged Routing Chain
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">
-              Negative transit time, clock reversal, relay hopping.
-            </div>
-          </button>
-
-          <button
-            onClick={() => onLoadSample('fixture-04-punycode-homoglyph')}
-            className="text-left p-2.5 rounded bg-slate-900 border border-slate-800 hover:border-cyan-800/60 transition-colors group"
-          >
-            <div className="text-xs font-medium text-slate-200 group-hover:text-cyan-300">
-              Punycode IDN Homoglyph
-            </div>
-            <div className="text-xs text-slate-400 mt-0.5 line-clamp-1">
-              xn--pple-43d.com Cyrillic lookalike domain spoofing.
-            </div>
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {fixtures.map(f => <FixtureCard key={f.id} {...f} onLoad={onLoadSample} />)}
         </div>
       </div>
     </div>
